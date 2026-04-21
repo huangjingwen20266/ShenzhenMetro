@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深圳地铁路径规划系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    
+    <style>
+        /* 深海蓝色背景 */
+        body {
+            background: linear-gradient(135deg, #001529 0%, #003153 50%, #001f3f 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            color: #e6f7ff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+        }
+        
+        .container {
+            background: rgba(10, 28, 58, 0.85);
+            border-radius: 10px;
+            margin: 20px auto;
+            max-width: 1400px;
+            box-shadow: 0 10px 30px rgba(0, 20, 40, 0.5);
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .container::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(0, 84, 153, 0.1) 0%, transparent 50%),
+                       radial-gradient(circle at 80% 20%, rgba(0, 150, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+        
+        /* 管理员登录模态框样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .modal-content {
+            background: rgba(25, 42, 86, 0.95);
+            padding: 40px;
+            border-radius: 15px;
+            border: 2px solid #4dabf7;
+            width: 90%;
+            max-width: 500px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 20px 60px rgba(0, 60, 120, 0.4);
+        }
+        
+        .modal-content h2 {
+            color: #4dabf7;
+            margin-bottom: 15px;
+            font-size: 1.8em;
+        }
+        
+        .modal-content p {
+            color: #a9c1ff;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <header class="header">
+            <h1>深圳地铁路径规划系统</h1>
+            <p>输入起始站和终点站，获取最优出行路线</p>
+            <div class="header-stats">
+                <div class="stat-item">
+                    <span class="stat-number">{{ lines_count }}</span>
+                    <span class="stat-label">条线路</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-number">{{ stations_count }}</span>
+                    <span class="stat-label">个站点</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主内容区域 -->
+        <main class="main-content">
+                <!-- 左侧控制面板 -->
+    <div class="control-panel">
+        <!-- 搜索区域 -->
+        <div class="panel-section">
+            <h2>路线查询</h2>
+            <div class="input-group">
+                <label for="start-station">起始站</label>
+                <div class="input-wrapper">
+                    <input type="text" id="start-station" placeholder="例如：碧海湾" autocomplete="off">
+                    <div class="suggestions" id="start-suggestions"></div>
+                </div>
+            </div>
+            <div class="input-group">
+                <label for="end-station">终点站</label>
+                <div class="input-wrapper">
+                    <input type="text" id="end-station" placeholder="例如：南光" autocomplete="off">
+                    <div class="suggestions" id="end-suggestions"></div>
+                </div>
+            </div>
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="searchRoute()">
+                    查询路线
+                </button>
+                <button class="btn btn-secondary" onclick="swapStations()">
+                    交换站点
+                </button>
+            </div>
+        </div>
+
+        <!-- 快捷路线 -->
+        <div class="panel-section">
+            <h2>快捷路线</h2>
+            <div class="quick-routes">
+                <button class="quick-route-btn" onclick="setExample('碧海湾', '南光')">
+                    碧海湾 → 南光
+                </button>
+                <button class="quick-route-btn" onclick="setExample('罗湖', '机场东')">
+                    罗湖 → 机场东
+                </button>
+                <button class="quick-route-btn" onclick="setExample('福田', '南山')">
+                    福田 → 南山
+                </button>
+                <button class="quick-route-btn" onclick="setExample('宝安中心', '世界之窗')">
+                    宝安中心 → 世界之窗
+                </button>
+            </div>
+        </div>
+
+        <!-- 地图查看 -->
+        <div class="panel-section">
+            <a href="/project45/map" class="btn" style="display: block; text-align: center; background: rgba(77,171,247,0.2); border: 2px solid #4dabf7; color: #4dabf7; padding: 15px; border-radius: 8px; text-decoration: none; font-size: 16px;">
+                🗺️ 查看地铁地图（支持缩放）
+            </a>
+        </div>
+
+        <!-- 管理入口 -->
+        <div class="panel-section">
+            <button class="admin-btn" onclick="showAdminLogin()">
+                数据管理后台
+            </button>
+        </div>
+    </div>
+
+    <!-- 右侧结果区域 -->
+            <div class="result-panel">
+                <!-- 路线结果 -->
+                <div class="path-section">
+                    <h2>推荐路线</h2>
+                    
+                    <!-- 加载动画 -->
+                    <div class="loading" id="loading">
+                        <div class="spinner"></div>
+                        <p>正在计算最优路线...</p>
+                    </div>
+                    
+                    <!-- 消息提示 -->
+                    <div class="message error" id="error-message" style="display: none;"></div>
+                    <div class="message success" id="success-message" style="display: none;"></div>
+                    
+                    <!-- 路线结果容器 -->
+                    <div class="path-container" id="path-result">
+                        <div class="empty-state">
+                            <p>输入起始站和终点站开始查询</p>
+                            <p class="hint">或点击上方"快捷路线"快速体验</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 搜索历史 -->
+                <div class="history-section">
+                    <h2>最近搜索</h2>
+                    <div class="history-list" id="history-list">
+                        {% if history %}
+                            {% for record in history %}
+                            <div class="history-item">
+                                <div class="history-route">
+                                    <span class="from">{{ record.start }}</span>
+                                    <span>→</span>
+                                    <span class="to">{{ record.end }}</span>
+                                </div>
+                                <div class="history-info">
+                                    <span class="time">{{ record.time }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="empty-history">
+                                <p>暂无搜索记录</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 页脚 -->
+        <footer class="footer">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3>使用说明</h3>
+                    <p>1. 输入起始站和终点站查询最优路径</p>
+                    <p>2. 支持单站点线路的添加和管理</p>
+                    <p>3. 使用快捷路线快速体验</p>
+                </div>
+                <div class="footer-section">
+                    <h3>数据信息</h3>
+                    <p>线路数: {{ lines_count }}</p>
+                    <p>站点数: {{ stations_count }}</p>
+                    <p>版本: 2026</p>
+                </div>
+                <div class="footer-section">
+                    <h3>技术支持</h3>
+                    <p>基于 Flask + TXT文件存储</p>
+                    <p>© 2026 深圳地铁</p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- 管理员登录模态框 -->
+    <div class="modal-overlay" id="admin-login-modal" style="display: none;">
+        <div class="modal-content">
+            <h2>管理员登录</h2>
+            <p>请输入管理员密码访问数据管理界面</p>
+            
+            <div class="input-group">
+                <label for="admin-password">管理员密码</label>
+                <input type="password" 
+                       id="admin-password" 
+                       placeholder="请输入管理员密码">
+            </div>
+            
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="checkAdminPassword()">
+                    登录
+                </button>
+                <button class="btn btn-secondary" onclick="hideAdminLogin()">
+                    取消
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    
+    <script>
+        // 管理员登录相关函数
+        function showAdminLogin() {
+            document.getElementById('admin-login-modal').style.display = 'flex';
+            document.getElementById('admin-password').focus();
+        }
+        
+        function hideAdminLogin() {
+            document.getElementById('admin-login-modal').style.display = 'none';
+            document.getElementById('admin-password').value = '';
+        }
+        
+        function checkAdminPassword() {
+            const password = document.getElementById('admin-password').value.trim();
+            const correctPassword = '17881472478';
+            
+            if (password === correctPassword) {
+                hideAdminLogin();
+                window.location.href = '/project45/admin';
+            } else {
+                showError('密码错误，请重试');
+                document.getElementById('admin-password').value = '';
+                document.getElementById('admin-password').focus();
+            }
+        }
+        
+        // 监听Enter键
+        document.getElementById('admin-password').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkAdminPassword();
+            }
+        });
+    </script>
+</body>
+</html>

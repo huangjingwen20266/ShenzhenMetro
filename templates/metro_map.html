@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>深圳地铁地图 - 缩放查看</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        body {
+            background: linear-gradient(135deg, #001529 0%, #003153 50%, #001f3f 100%);
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            color: #e6f7ff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', sans-serif;
+            overflow: hidden;
+        }
+        .map-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .map-header {
+            background: rgba(25, 42, 86, 0.95);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #4dabf7;
+            z-index: 100;
+        }
+        .map-header h1 {
+            color: #4dabf7;
+            margin: 0;
+            font-size: 1.8em;
+        }
+        .map-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .control-btn {
+            background: rgba(77, 171, 247, 0.2);
+            border: 2px solid #4dabf7;
+            color: #4dabf7;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .control-btn:hover {
+            background: rgba(77, 171, 247, 0.4);
+            transform: scale(1.05);
+        }
+        .zoom-level {
+            color: #a9c1ff;
+            font-size: 14px;
+            min-width: 60px;
+            text-align: center;
+        }
+        .map-viewer {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+            background: rgba(0, 21, 41, 0.3);
+        }
+        .map-image-wrapper {
+            transform-origin: center center;
+            transition: transform 0.2s ease-out;
+            cursor: grab;
+        }
+        .map-image-wrapper:active {
+            cursor: grabbing;
+        }
+        .map-image {
+            max-width: none;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            border-radius: 8px;
+        }
+        .back-btn {
+            background: rgba(64, 192, 87, 0.2);
+            border: 2px solid #40c057;
+            color: #40c057;
+            padding: 8px 20px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: all 0.3s;
+        }
+        .back-btn:hover {
+            background: rgba(64, 192, 87, 0.4);
+        }
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(25, 42, 86, 0.9);
+            padding: 15px 20px;
+            border-radius: 10px;
+            border: 1px solid #4dabf7;
+            max-width: 300px;
+        }
+        .info-panel h3 {
+            color: #4dabf7;
+            margin: 0 0 10px 0;
+            font-size: 1.2em;
+        }
+        .info-panel p {
+            color: #a9c1ff;
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        .shortcut-hints {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(25, 42, 86, 0.9);
+            padding: 15px 20px;
+            border-radius: 10px;
+            border: 1px solid #4dabf7;
+        }
+        .shortcut-hints h4 {
+            color: #4dabf7;
+            margin: 0 0 10px 0;
+        }
+        .shortcut-hints p {
+            color: #a9c1ff;
+            margin: 5px 0;
+            font-size: 13px;
+        }
+        .key {
+            background: rgba(77, 171, 247, 0.3);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+            color: #4dabf7;
+        }
+    </style>
+</head>
+<body>
+    <div class="map-container">
+        <!-- 头部控制栏 -->
+        <div class="map-header">
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <a href="/project45" class="back-btn">← 返回主页</a>
+                <h1>深圳地铁地图</h1>
+            </div>
+            <div class="map-controls">
+                <button class="control-btn" onclick="zoomOut()">− 缩小</button>
+                <span class="zoom-level" id="zoomLevel">100%</span>
+                <button class="control-btn" onclick="zoomIn()">放大 +</button>
+                <button class="control-btn" onclick="resetView()">重置视图</button>
+                <button class="control-btn" onclick="fitToScreen()">适应屏幕</button>
+                <button class="control-btn" id="toggleFollowBtn" onclick="toggleFollowMode()" style="background: rgba(64, 192, 87, 0.2); border-color: #40c057; color: #40c057;">
+                    🖱️ 跟随模式：开
+                </button>
+            </div>
+        </div>
+
+        <!-- 地图查看区域 -->
+        <div class="map-viewer" id="mapViewer">
+            <div class="map-image-wrapper" id="mapWrapper">
+                <img src="{{ url_for('static', filename='images/1.jpg') }}" 
+                     alt="深圳地铁地图" 
+                     class="map-image"
+                     id="metroMap">
+            </div>
+        </div>
+
+        <!-- 快捷提示 -->
+        <div class="shortcut-hints">
+            <h4>快捷操作</h4>
+            <p><span class="key">鼠标滚轮</span> 缩放</p>
+            <p><span class="key">拖拽</span> 移动地图</p>
+            <p><span class="key">双击</span> 适应屏幕</p>
+            <p><span class="key">+ / -</span> 缩放</p>
+        </div>
+
+        <!-- 信息面板 -->
+        <div class="info-panel">
+            <h3>地图信息</h3>
+            <p>📍 深圳地铁全网图</p>
+            <p>🎨 支持缩放和平移</p>
+            <p>🖱️ 滚轮缩放，拖拽移动</p>
+            <p>📊 当前缩放：<span id="currentZoom">100%</span></p>
+        </div>
+    </div>
+
+    <script>
+        const mapWrapper = document.getElementById('mapWrapper');
+        const metroMap = document.getElementById('metroMap');
+        const zoomLevelDisplay = document.getElementById('zoomLevel');
+        const currentZoomDisplay = document.getElementById('currentZoom');
+        
+        let scale = 1;
+        let panning = false;
+        let pointX = 0;
+        let pointY = 0;
+        let startX = 0;
+        let startY = 0;
+
+        // 初始化
+        function updateTransform() {
+            mapWrapper.style.transform = `translate(${pointX}px, ${pointY}px) scale(${scale})`;
+            zoomLevelDisplay.textContent = Math.round(scale * 100) + '%';
+            currentZoomDisplay.textContent = Math.round(scale * 100) + '%';
+        }
+
+        function zoomIn() {
+            scale = Math.min(scale * 1.2, 5);
+            updateTransform();
+        }
+
+        function zoomOut() {
+            scale = Math.max(scale / 1.2, 0.1);
+            updateTransform();
+        }
+
+        function resetView() {
+            scale = 1;
+            pointX = 0;
+            pointY = 0;
+            updateTransform();
+        }
+
+        function fitToScreen() {
+            const viewer = document.getElementById('mapViewer');
+            const imgWidth = metroMap.naturalWidth;
+            const imgHeight = metroMap.naturalHeight;
+            const viewerWidth = viewer.clientWidth;
+            const viewerHeight = viewer.clientHeight;
+            
+            const scaleX = viewerWidth / imgWidth;
+            const scaleY = viewerHeight / imgHeight;
+            scale = Math.min(scaleX, scaleY) * 0.9;
+            pointX = 0;
+            pointY = 0;
+            updateTransform();
+        }
+
+        
+        // 地图跟随鼠标移动（无需点击，直接移动鼠标即可拖动）
+        let isFollowing = true; // 默认开启跟随
+        
+        document.getElementById('mapViewer').addEventListener('mousemove', function(e) {
+            if (!isFollowing) return;
+            
+            // 计算鼠标相对于视口中心的位置
+            const viewer = document.getElementById('mapViewer');
+            const rect = viewer.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            
+            // 根据鼠标偏离中心的距离调整平移（灵敏度可调）
+            const sensitivity = 0.8;
+            const offsetX = (e.clientX - centerX) * sensitivity;
+            const offsetY = (e.clientY - centerY) * sensitivity;
+            
+            pointX = offsetX;
+            pointY = offsetY;
+            updateTransform();
+        });
+        
+        // 点击切换跟随模式
+        document.getElementById('mapViewer').addEventListener('click', function(e) {
+            isFollowing = !isFollowing;
+            mapWrapper.style.cursor = isFollowing ? 'grab' : 'default';
+            const status = isFollowing ? '已开启' : '已关闭';
+            console.log('地图跟随模式：' + status);
+        });
+        
+        // 鼠标滚轮缩放
+        document.getElementById('mapViewer').addEventListener('wheel', function(e) {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.8 : 1.25;
+            const oldScale = scale;
+            scale = Math.max(Math.min(scale * delta, 5), 0.1);
+            
+            // 以鼠标位置为中心缩放
+            const rect = mapWrapper.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            pointX = mouseX - (mouseX - pointX) * (scale / oldScale);
+            pointY = mouseY - (mouseY - pointY) * (scale / oldScale);
+            
+            updateTransform();
+        }, { passive: false });
+        
+        // 双击适应屏幕
+        document.getElementById('mapViewer').addEventListener('dblclick', function(e) {
+            fitToScreen();
+        });
+        
+        // 键盘控制
+        document.addEventListener('keydown', function(e) {
+            if (e.key === '+' || e.key === '=') {
+                zoomIn();
+            } else if (e.key === '-') {
+                zoomOut();
+            } else if (e.key === '0') {
+                resetView();
+            } else if (e.key === 'f' || e.key === 'F') {
+                fitToScreen();
+            } else if (e.key === 'm' || e.key === 'M') {
+                isFollowing = !isFollowing;
+                alert('地图跟随模式：' + (isFollowing ? '开启' : '关闭'));
+            }
+        });
+        
+        // 初始化
+        
+        // 切换跟随模式
+        function toggleFollowMode() {
+            isFollowing = !isFollowing;
+            const btn = document.getElementById('toggleFollowBtn');
+            if (btn) {
+                btn.textContent = isFollowing ? '🖱️ 跟随模式：开' : '🖱️ 跟随模式：关';
+                btn.style.background = isFollowing ? 'rgba(64, 192, 87, 0.2)' : 'rgba(150, 150, 150, 0.2)';
+                btn.style.borderColor = isFollowing ? '#40c057' : '#95a5a6';
+                btn.style.color = isFollowing ? '#40c057' : '#95a5a6';
+            }
+            mapWrapper.style.cursor = isFollowing ? 'grab' : 'default';
+            console.log('地图跟随模式：' + (isFollowing ? '开启' : '关闭'));
+        }
+
+        window.addEventListener('load', function() {
+            metroMap.onload = function() {
+                fitToScreen();
+            };
+            mapWrapper.style.cursor = 'grab';
+        });
+        
+        // 窗口大小改变时重新适配
+        window.addEventListener('resize', function() {
+            fitToScreen();
+        });
+
+    </script>
+</body>
+</html>

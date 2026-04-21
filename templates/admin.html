@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地铁数据管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .admin-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .admin-header {
+            background: rgba(25, 42, 86, 0.9);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .admin-header h1 {
+            color: #4dabf7;
+            margin-bottom: 10px;
+            font-size: 2.2em;
+        }
+        .admin-header p {
+            color: #a9c1ff;
+            margin-bottom: 20px;
+        }
+        .back-link {
+            display: inline-block;
+            padding: 10px 20px;
+            background: rgba(77, 171, 247, 0.2);
+            color: #4dabf7;
+            text-decoration: none;
+            border-radius: 8px;
+            border: 1px solid #4dabf7;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+        .back-link:hover {
+            background: rgba(77, 171, 247, 0.4);
+            transform: translateY(-2px);
+        }
+        .admin-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+        .admin-section {
+            background: rgba(25, 42, 86, 0.9);
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .admin-section h2 {
+            color: #4dabf7;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #4dabf7;
+            font-size: 1.4em;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #a9c1ff;
+            font-weight: 500;
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 12px;
+            background: rgba(12, 36, 97, 0.8);
+            border: 2px solid #2d46b9;
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+            outline: none;
+            border-color: #4dabf7;
+            box-shadow: 0 0 0 3px rgba(77, 171, 247, 0.3);
+        }
+        .form-group textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .stat-card {
+            background: rgba(12, 36, 97, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1px solid #2d46b9;
+        }
+        .stat-card h3 {
+            font-size: 2em;
+            color: #4dabf7;
+            margin-bottom: 5px;
+        }
+        .stat-card p {
+            color: #a9c1ff;
+            font-size: 14px;
+        }
+        .line-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+        .line-item {
+            background: rgba(12, 36, 97, 0.8);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 10px;
+            border: 1px solid #2d46b9;
+        }
+        .line-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .line-name {
+            font-weight: bold;
+            color: #4dabf7;
+        }
+        .station-count {
+            color: #a9c1ff;
+            font-size: 14px;
+        }
+        .station-names {
+            color: #a9c1ff;
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 10px;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .actions {
+            text-align: center;
+            margin-top: 30px;
+            padding: 20px;
+            background: rgba(25, 42, 86, 0.9);
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .delete-btn {
+            background: rgba(250, 82, 82, 0.2);
+            border: 1px solid #fa5252;
+            color: #ffa8a8;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .delete-btn:hover {
+            background: rgba(250, 82, 82, 0.4);
+        }
+        .btn-danger {
+            background: rgba(250, 82, 82, 0.2);
+            border: 1px solid #fa5252;
+            color: #ffa8a8;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn-primary {
+            background: rgba(77, 171, 247, 0.2);
+            border: 1px solid #4dabf7;
+            color: #4dabf7;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-success {
+            background: rgba(64, 192, 87, 0.2);
+            border: 1px solid #40c057;
+            color: #40c057;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn-secondary {
+            background: rgba(150, 150, 150, 0.2);
+            border: 1px solid #95a5a6;
+            color: #95a5a6;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        @media (max-width: 768px) {
+            .admin-content {
+                grid-template-columns: 1fr;
+            }
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-container">
+        <!-- 头部 -->
+        <div class="admin-header">
+            <h1>地铁数据管理系统</h1>
+            <p>管理地铁线路、站点和系统数据</p>
+            <a href="/project45" class="back-link">返回主页面</a>
+        </div>
+
+        <!-- 显示消息 -->
+        {% if request.args.get('error') %}
+        <div class="message error" style="margin-bottom: 20px;">
+            {{ request.args.get('error') }}
+        </div>
+        {% endif %}
+        {% if request.args.get('success') %}
+        <div class="message success" style="margin-bottom: 20px;">
+            {{ request.args.get('success') }}
+        </div>
+        {% endif %}
+
+        <div class="admin-content">
+            <!-- 左侧：数据概览和线路添加 -->
+            <div>
+                <div class="admin-section">
+                    <h2>数据概览</h2>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <h3>{{ lines_count }}</h3>
+                            <p>线路总数</p>
+                        </div>
+                        <div class="stat-card">
+                            <h3>{{ stations_count }}</h3>
+                            <p>站点总数</p>
+                        </div>
+                        <div class="stat-card">
+                            <h3>{{ history_count }}</h3>
+                            <p>搜索次数</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="admin-section">
+                    <h2>添加新线路</h2>
+                    <form action="/project45/admin/add_line" method="POST">
+                        <div class="form-group">
+                            <label for="line_name">线路名称</label>
+                            <input type="text" id="line_name" name="line_name" required placeholder="例如：13号线" maxlength="20">
+                        </div>
+                        <div class="form-group">
+                            <label for="stations">站点列表</label>
+                            <textarea id="stations" name="stations" required placeholder="例如：站名 1，站名 2，站名 3 (用逗号分隔)"></textarea>
+                        </div>
+                        <div class="btn-group">
+                            <button type="submit" class="btn btn-success">添加线路</button>
+                            <button type="reset" class="btn btn-secondary">重置</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 右侧：线路管理 -->
+            <div>
+                <div class="admin-section">
+                    <h2>线路管理</h2>
+                    <div class="line-list">
+                        {% for line_name, stations in lines.items() %}
+                        <div class="line-item">
+                            <div class="line-header">
+                                <span class="line-name">{{ line_name }}</span>
+                                <span class="station-count">{{ stations|length }}个站点</span>
+                            </div>
+                            <div class="station-names">
+                                {{ stations|join(' → ') }}
+                            </div>
+                            <div>
+                                <a href="/project45/admin/delete_line?name={{ line_name }}" class="delete-btn" onclick="return confirm('确定要删除{{ line_name }}吗？')">删除线路</a>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="empty-state">
+                            <p>暂无线路数据</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="admin-section">
+                    <h2>修改线路</h2>
+                    <form action="/project45/admin/update_line" method="POST">
+                        <div class="form-group">
+                            <label for="update_line_name">选择线路</label>
+                            <select id="update_line_name" name="line_name" required>
+                                <option value="">请选择要修改的线路</option>
+                                {% for line_name in lines.keys() %}
+                                <option value="{{ line_name }}">{{ line_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="update_stations">新站点列表</label>
+                            <textarea id="update_stations" name="stations" required placeholder="例如：站名 1，站名 2，站名 3 (用逗号分隔)"></textarea>
+                        </div>
+                        <div class="btn-group">
+                            <button type="submit" class="btn btn-primary">修改线路</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作区域 -->
+        <div class="actions">
+            <h3>系统操作</h3>
+            <div class="btn-group" style="justify-content: center; gap: 15px;">
+                <a href="/project45/admin/directions" class="btn" style="background: #4dabf7; color: white; border: none; padding: 10px 20px; border-radius: 8px; text-decoration: none;">
+                    ⚙️ 方向与特殊情况配置
+                </a>
+                <a href="/project45/import" class="btn" style="background: #40c057; color: white; border: none; padding: 10px 20px; border-radius: 8px; text-decoration: none;">
+                    📥 导入线路数据
+                </a>
+                <a href="/project45/admin/co线路" class="btn" style="background: #f08c00; color: white; border: none; padding: 10px 20px; border-radius: 8px; text-decoration: none;">
+                    🔗 共线配置
+                </a>
+                <a href="/project45/admin/clear_history" class="btn btn-danger" onclick="return confirm('确定要清空所有搜索历史吗？')">
+                    清空搜索历史
+                </a>
+            </div>
+            <p style="color: #a9c1ff; margin-top: 15px; font-size: 14px;">
+                注意：清空搜索历史不可恢复
+            </p>
+        </div>
+    </div>
+</body>
+</html>

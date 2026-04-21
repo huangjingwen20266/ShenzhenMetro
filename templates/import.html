@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>导入线路数据</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .import-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        .import-header {
+            background: rgba(25, 42, 86, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .import-header h1 {
+            color: #4dabf7;
+            margin-bottom: 10px;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: rgba(77, 171, 247, 0.2);
+            color: #4dabf7;
+            text-decoration: none;
+            border-radius: 8px;
+            border: 1px solid #4dabf7;
+        }
+        .import-section {
+            background: rgba(25, 42, 86, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 20px;
+        }
+        .import-section h2 {
+            color: #4dabf7;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #4dabf7;
+            padding-bottom: 10px;
+        }
+        .file-input-wrapper {
+            margin: 20px 0;
+        }
+        .file-input-wrapper label {
+            display: block;
+            color: #a9c1ff;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+        .file-input-wrapper input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            background: rgba(12, 36, 97, 0.8);
+            border: 2px solid #2d46b9;
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+        }
+        .file-input-wrapper input[type="file"]::file-selector-button {
+            background: #4dabf7;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        .file-info {
+            background: rgba(12, 36, 97, 0.6);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+        }
+        .file-info.show {
+            display: block;
+        }
+        .file-info p {
+            color: #a9c1ff;
+            margin: 5px 0;
+        }
+        .file-info strong {
+            color: #4dabf7;
+        }
+        .btn-import {
+            background: #40c057;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin-top: 20px;
+            transition: all 0.3s;
+        }
+        .btn-import:hover {
+            background: #2f9e44;
+            transform: translateY(-2px);
+        }
+        .btn-import:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .quick-import {
+            background: rgba(64, 192, 87, 0.1);
+            border: 2px solid #40c057;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .quick-import h3 {
+            color: #40c057;
+            margin-top: 0;
+        }
+        .quick-import p {
+            color: #a9c1ff;
+            margin: 10px 0;
+        }
+        .btn-quick {
+            background: rgba(64, 192, 87, 0.2);
+            border: 1px solid #40c057;
+            color: #40c057;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .btn-quick:hover {
+            background: rgba(64, 192, 87, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="import-container">
+        <div class="import-header">
+            <h1>导入线路数据</h1>
+            <p>选择要导入的线路文件</p>
+            <a href="/project45" class="back-link">返回主页</a>
+        </div>
+
+        {% if request.args.get('error') %}
+        <div class="message error" style="margin-bottom: 20px;">
+            {{ request.args.get('error') }}
+        </div>
+        {% endif %}
+        {% if request.args.get('success') %}
+        <div class="message success" style="margin-bottom: 20px;">
+            {{ request.args.get('success') }}
+        </div>
+        {% endif %}
+
+        <!-- 快速导入 -->
+        <div class="import-section">
+            <h2>🚀 快速导入（推荐）</h2>
+            <div class="quick-import">
+                <h3>一键导入备份数据</h3>
+                <p>自动从备份文件夹导入最新的线路数据</p>
+                <p><strong>备份路径：</strong>E:\桌面\创作\深圳地铁系统 - 副本\project45\</p>
+                <button class="btn-quick" onclick="quickImport()">
+                    立即导入备份数据
+                </button>
+            </div>
+        </div>
+
+        <!-- 手动导入 -->
+        <div class="import-section">
+            <h2>📂 手动导入文件</h2>
+            <div class="file-input-wrapper">
+                <label for="lines-file">线路文件 (metro_lines.txt)</label>
+                <input type="file" id="lines-file" accept=".txt,.json" onchange="showFileInfo('lines')">
+                <div id="lines-info" class="file-info">
+                    <p><strong>文件名：</strong><span id="lines-name"></span></p>
+                    <p><strong>大小：</strong><span id="lines-size"></span></p>
+                </div>
+            </div>
+
+            <div class="file-input-wrapper">
+                <label for="history-file">历史文件 (metro_history.txt) - 可选</label>
+                <input type="file" id="history-file" accept=".txt,.json" onchange="showFileInfo('history')">
+                <div id="history-info" class="file-info">
+                    <p><strong>文件名：</strong><span id="history-name"></span></p>
+                    <p><strong>大小：</strong><span id="history-size"></span></p>
+                </div>
+            </div>
+
+            <button class="btn-import" id="importBtn" onclick="manualImport()" disabled>
+                开始导入
+            </button>
+        </div>
+
+        <div class="import-section">
+            <h2>💡 使用说明</h2>
+            <p style="color: #a9c1ff; line-height: 1.6;">
+                • <strong>快速导入：</strong>一键从备份文件夹导入，最方便快捷<br>
+                • <strong>手动导入：</strong>选择本地文件进行导入<br>
+                • <strong>文件格式：</strong>支持 .txt 或 .json 格式<br>
+                • <strong>线路文件格式：</strong>每行一条线路，格式为 "线路名：站点1，站点 2，站点 3..."<br>
+                • 导入成功后会自动刷新页面并显示最新数据
+            </p>
+        </div>
+    </div>
+
+    <script>
+        let linesFile = null;
+        let historyFile = null;
+
+        function showFileInfo(type) {
+            const fileInput = document.getElementById(type + '-file');
+            const infoDiv = document.getElementById(type + '-info');
+            
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                if (type === 'lines') {
+                    linesFile = file;
+                    document.getElementById('lines-name').textContent = file.name;
+                    document.getElementById('lines-size').textContent = (file.size / 1024).toFixed(2) + ' KB';
+                } else {
+                    historyFile = file;
+                    document.getElementById('history-name').textContent = file.name;
+                    document.getElementById('history-size').textContent = (file.size / 1024).toFixed(2) + ' KB';
+                }
+                infoDiv.classList.add('show');
+                checkImportReady();
+            }
+        }
+
+        function checkImportReady() {
+            const importBtn = document.getElementById('importBtn');
+            if (linesFile) {
+                importBtn.disabled = false;
+            } else {
+                importBtn.disabled = true;
+            }
+        }
+
+        async function quickImport() {
+            if (!confirm('确定要导入备份数据吗？这将覆盖当前的线路和历史记录。')) {
+                return;
+            }
+
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = '正在导入...';
+
+            try {
+                const response = await fetch('/project45/api/import-backup', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert(result.message);
+                    setTimeout(() => {
+                        window.location.href = '/project45';
+                    }, 1500);
+                } else {
+                    alert('导入失败：' + result.message);
+                    btn.disabled = false;
+                    btn.textContent = '立即导入备份数据';
+                }
+            } catch (error) {
+                alert('导入失败：' + error.message);
+                btn.disabled = false;
+                btn.textContent = '立即导入备份数据';
+            }
+        }
+
+        async function manualImport() {
+            if (!linesFile) {
+                alert('请选择线路文件');
+                return;
+            }
+
+            if (!confirm('确定要导入选定的文件吗？这将覆盖当前的数据。')) {
+                return;
+            }
+
+            const importBtn = document.getElementById('importBtn');
+            importBtn.disabled = true;
+            importBtn.textContent = '正在导入...';
+
+            const formData = new FormData();
+            formData.append('lines_file', linesFile);
+            if (historyFile) {
+                formData.append('history_file', historyFile);
+            }
+
+            try {
+                const response = await fetch('/project45/api/import-manual', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    alert(result.message);
+                    setTimeout(() => {
+                        window.location.href = '/project45';
+                    }, 1500);
+                } else {
+                    alert('导入失败：' + result.message);
+                    importBtn.disabled = false;
+                    importBtn.textContent = '开始导入';
+                }
+            } catch (error) {
+                alert('导入失败：' + error.message);
+                importBtn.disabled = false;
+                importBtn.textContent = '开始导入';
+            }
+        }
+    </script>
+</body>
+</html>

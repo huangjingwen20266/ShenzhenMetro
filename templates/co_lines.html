@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>共线配置管理</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .config-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .config-header {
+            background: rgba(25, 42, 86, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .config-header h1 {
+            color: #4dabf7;
+            margin-bottom: 10px;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: rgba(77, 171, 247, 0.2);
+            color: #4dabf7;
+            text-decoration: none;
+            border-radius: 8px;
+            border: 1px solid #4dabf7;
+        }
+        .config-section {
+            background: rgba(25, 42, 86, 0.9);
+            padding: 25px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 20px;
+        }
+        .config-section h2 {
+            color: #4dabf7;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #4dabf7;
+            padding-bottom: 10px;
+        }
+        .co-line-item {
+            background: rgba(12, 36, 97, 0.8);
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            border: 1px solid #2d46b9;
+            border-left: 4px solid #f08c00;
+        }
+        .co-line-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .co-line-title {
+            color: #f08c00;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+        .co-line-lines {
+            color: #a9c1ff;
+            margin: 10px 0;
+        }
+        .co-line-coverage {
+            background: rgba(240, 140, 0, 0.1);
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+            color: #ffd43b;
+        }
+        .btn-edit, .btn-delete {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: 5px;
+        }
+        .btn-edit {
+            background: #4dabf7;
+            color: white;
+        }
+        .btn-delete {
+            background: #fa5252;
+            color: white;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            color: #a9c1ff;
+            margin-bottom: 5px;
+        }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            padding: 10px;
+            background: rgba(12, 36, 97, 0.8);
+            border: 1px solid #2d46b9;
+            border-radius: 6px;
+            color: white;
+        }
+        .btn-add {
+            background: #40c057;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .btn-add:hover {
+            background: #2f9e44;
+        }
+        .info-box {
+            background: rgba(64, 192, 87, 0.1);
+            border: 1px solid #40c057;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            color: #a9c1ff;
+        }
+    </style>
+</head>
+<body>
+    <div class="config-container">
+        <div class="config-header">
+            <h1>共线配置管理</h1>
+            <p>配置多条线路共用路段（如 2 号线/8 号线）</p>
+            <a href="/project45/admin" class="back-link">返回管理后台</a>
+        </div>
+
+        {% if request.args.get('error') %}
+        <div class="message error" style="margin-bottom: 20px;">
+            {{ request.args.get('error') }}
+        </div>
+        {% endif %}
+        {% if request.args.get('success') %}
+        <div class="message success" style="margin-bottom: 20px;">
+            {{ request.args.get('success') }}
+        </div>
+        {% endif %}
+
+        <div class="info-box">
+            <strong>💡 共线运营说明：</strong><br>
+            共线运营指多条线路在某些路段共用轨道。例如深圳地铁 2 号线和 8 号线在赤湾至小梅沙段完全共线，视为同一条线路运营。
+        </div>
+
+        <!-- 现有共线配置 -->
+        <div class="config-section">
+            <h2>现有共线配置</h2>
+            {% if co_lines %}
+                {% for co_line in co_lines %}
+                <div class="co-line-item">
+                    <div class="co-line-header">
+                        <span class="co-line-title">{{ co_line.name }}</span>
+                        <div>
+                            <button class="btn-edit" onclick="editCoLine('{{ co_line.id }}')">编辑</button>
+                            <a href="/project45/admin/co_lines/delete?id={{ co_line.id }}" class="btn-delete" onclick="return confirm('确定删除此共线配置？')">删除</a>
+                        </div>
+                    </div>
+                    <div class="co-line-lines">
+                        <strong>涉及线路：</strong> {{ co_line.lines | join('、') }}
+                    </div>
+                    <div class="co-line-coverage">
+                        <strong>共线段：</strong> {{ co_line.start_station }} → {{ co_line.end_station }}
+                    </div>
+                    <div style="color: #a9c1ff; font-size: 14px;">
+                        <strong>说明：</strong> {{ co_line.description or '无说明' }}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <p style="color: #a9c1ff; text-align: center;">暂无共线配置</p>
+            {% endif %}
+        </div>
+
+        <!-- 添加新共线配置 -->
+        <div class="config-section">
+            <h2>添加共线配置</h2>
+            <form action="/project45/admin/co_lines/add" method="POST">
+                <div class="form-group">
+                    <label for="name">配置名称</label>
+                    <input type="text" id="name" name="name" required placeholder="例如：2 号线/8 号线共线">
+                </div>
+                
+                <div class="form-group">
+                    <label>涉及线路（按住 Ctrl 可多选）</label>
+                    <select id="lines" name="lines" multiple required style="height: 120px;">
+                        {% for line_name in lines %}
+                        <option value="{{ line_name }}">{{ line_name }}</option>
+                        {% endfor %}
+                    </select>
+                    <small style="color: #a9c1ff; display: block; margin-top: 5px;">提示：按住 Ctrl 键可多选线路</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="start_station">共线起点站</label>
+                    <input type="text" id="start_station" name="start_station" required placeholder="例如：赤湾">
+                </div>
+
+                <div class="form-group">
+                    <label for="end_station">共线终点站</label>
+                    <input type="text" id="end_station" name="end_station" required placeholder="例如：小梅沙">
+                </div>
+
+                <div class="form-group">
+                    <label for="description">说明（可选）</label>
+                    <textarea id="description" name="description" rows="3" placeholder="描述共线运营的具体情况"></textarea>
+                </div>
+
+                <button type="submit" class="btn-add">➕ 添加共线配置</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function editCoLine(id) {
+            alert('编辑功能开发中，请联系管理员');
+            // TODO: 实现编辑功能
+        }
+    </script>
+</body>
+</html>
